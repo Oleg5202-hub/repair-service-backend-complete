@@ -23,6 +23,6 @@ class CalendarSlot(db.Model):
     __tablename__ = "calendar_slots"
     id = db.Column(db.Integer, primary_key=True)
     date = db.Column(db.Date, nullable=False)
-    time_range = db.Column(db.String(20), nullable=False)  # "10-12", "13-15", "16-18"
+    time_range = db.Column(db.String(20), nullable=False)
     is_booked = db.Column(db.Boolean, default=False)
     request = db.relationship("Request", backref="calendar_slot", lazy=True, uselist=False)

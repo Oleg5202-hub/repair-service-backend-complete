@@ -11,11 +11,11 @@ def create_app():
 
     db.init_app(app)
 
-    # створення таблиць при старті
+
     with app.app_context():
         db.create_all()
 
-    # реєстрація маршрутів
+
     from app.routes.requests import requests_bp
     from app.routes.users import users_bp
     from app.routes.calendar import calendar_bp
