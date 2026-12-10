@@ -362,37 +362,49 @@ def logout():
     return jsonify({"status": "logged out"})
 
 
+def normalize_request_fields(data):
+    return {
+        "name": str(data.get("name", "")).strip(),
+        "phone": str(data.get("phone", "")).strip(),
+        "email": str(data.get("email", "")).strip() or None,
+        "machine": str(data.get("machine", "")).strip(),
+        "model": str(data.get("model", "")).strip(),
+        "description": str(data.get("desc") or data.get("description") or "").strip(),
+        "date": str(data.get("day") or data.get("date") or "").strip(),
+        "time": str(data.get("time", "")).strip(),
+    }
+
+
+def get_missing_request_fields(fields):
+    required = ("name", "phone", "machine", "description", "date", "time")
+    return [field for field in required if not fields[field]]
+
+
 @app.route("/request", methods=["POST"])
 def create_request():
-    data = request.get_json(silent=True) or {}
-
-    name = str(data.get("name", "")).strip()
-    phone = str(data.get("phone", "")).strip()
-    email = str(data.get("email", "")).strip() or None
-    machine = str(data.get("machine", "")).strip()
-    model = str(data.get("model", "")).strip()
-    desc = str(data.get("desc") or data.get("description") or "").strip()
-    day = str(data.get("day") or data.get("date") or "").strip()
-    time_value = str(data.get("time", "")).strip()
-
-    missing = []
-    for field, value in (("name", name), ("phone", phone), ("machine", machine), ("description", desc), ("date", day), ("time", time_value)):
-        if not value:
-            missing.append(field)
+    fields = normalize_request_fields(request.get_json(silent=True) or {})
+    missing = get_missing_request_fields(fields)
     if missing:
         return jsonify({"message": "Заповніть усі обов'язкові поля", "missing": missing}), 400
 
     now = datetime.now().isoformat(timespec="seconds")
     with db_connection() as conn:
-        client_id = find_or_create_client(conn, name, phone, email)
-        machine_id = find_or_create_machine(conn, client_id, machine, model)
+        client_id = find_or_create_client(
+            conn, fields["name"], fields["phone"], fields["email"]
+        )
+        machine_id = find_or_create_machine(
+            conn, client_id, fields["machine"], fields["model"]
+        )
         cursor = conn.execute(
             """
             INSERT INTO repair_requests
             (client_id, machine_id, description, repair_day, repair_time, status, part_name, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, 'Нова', NULL, ?, ?)
             """,
-            (client_id, machine_id, desc, day, time_value, now, now),
+            (
+                client_id, machine_id, fields["description"], fields["date"],
+                fields["time"], now, now,
+            ),
         )
         request_id = cursor.lastrowid
         conn.commit()
